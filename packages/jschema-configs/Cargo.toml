@@ -5,7 +5,6 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-homepage.workspace = true
 authors.workspace = true
 description = "Typed, feature-gated config structs generated from the package.json, Cargo.toml, deno.json and pyproject.toml JSON schemas"
 keywords.workspace = true
@@ -20,7 +19,7 @@ syn = { workspace = true }
 prettyplease = { workspace = true }
 
 [dependencies]
-confique = { version = "0.5.0", features = ["toml"], optional = true }
+confique = { workspace = true, optional = true }
 serde_json = { workspace = true }
 serde = { workspace = true }
 regress = { workspace = true }
@@ -72,3 +71,6 @@ struct_excessive_bools = "allow"
 semicolon_if_nothing_returned = "allow"
 items_after_statements = "allow"
 empty_line_after_doc_comments = "allow"
+empty_enums = "allow"
+iter_on_single_items = "allow"
+large_enum_variant = "allow"

@@ -11,28 +11,28 @@ Ok:
         spec: "@elcoosp-configs/biome@0"
         source: registry
       "@mdx-js/mdx":
-        spec: "@mdx-js/mdx@^3.1.0"
+        spec: "@mdx-js/mdx@^3.1.1"
         source: registry
       "@std/assert":
-        spec: "@std/assert@1.0.8"
+        spec: "@std/assert@1.0.19"
         source: registry
       "@std/fs":
-        spec: "@std/fs@1.0.6"
+        spec: "@std/fs@1.0.24"
         source: registry
       "@std/jsonc":
-        spec: "@std/jsonc@1.0.1"
+        spec: "@std/jsonc@1.0.3"
         source: registry
       "@std/path":
-        spec: "@std/path@^1.0.8"
+        spec: "@std/path@^1.1.6"
         source: registry
       "@std/testing":
-        spec: "@std/testing@^1.0.5"
+        spec: "@std/testing@^1.0.21"
         source: registry
       "@std/toml":
-        spec: "@std/toml@1.0.2"
+        spec: "@std/toml@1.0.11"
         source: registry
       "@wok/case":
-        spec: "@wok/case@^1.0.1"
+        spec: "@wok/case@^1.0.3"
         source: registry
       react:
         spec: react@^18.3.1

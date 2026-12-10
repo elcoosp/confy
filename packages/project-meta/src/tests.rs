@@ -192,7 +192,7 @@ fn parses_deno_json_fixture() {
     assert_eq!(metadata.scripts.as_ref().unwrap().len(), 5);
     let deps = metadata.dependencies.as_ref().unwrap();
     assert_eq!(deps["@std/path"].source, DependencySource::Registry);
-    assert_eq!(deps["@std/path"].spec, "@std/path@^1.0.8");
+    assert_eq!(deps["@std/path"].spec, "@std/path@^1.1.6");
     assert_eq!(deps["react"].source, DependencySource::Registry);
     assert_yaml_snapshot!(metadata);
 }

@@ -8,24 +8,24 @@ edition = "2024"
 rust-version = "1.88"
 license = "MIT"
 repository = "https://github.com/elcoosp/confy"
-homepage = "https://github.com/elcoosp/confy"
-documentation = "https://docs.rs/confy-project-meta"
 authors = ["elcoosp"]
 keywords = ["config", "metadata", "package-json", "cargo-toml", "pyproject"]
 categories = ["config", "development-tools"]
 
 [workspace.dependencies]
-serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.154"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
 toml = "1.2.3"
 anyhow = "1.0.105"
 thiserror = "2.0.21"
 confique = { version = "0.5.0", features = ["toml"] }
 insta = { version = "1.49.0", features = ["yaml", "redactions"] }
-typify = "0.8.0"
-# typify 0.8 still consumes the `schemars::schema::RootSchema` API, which only
-# exists in the 0.8 line; schemars 1.x made that module private. The build
-# script parses the JSON schemas into the exact type `typify` expects.
+typify = "0.10.2"
+# typify 0.10 still consumes the `schemars::schema::RootSchema` API, which only
+# exists in the 0.8 line (typify-impl 0.10 pins schemars 0.8); schemars 1.x
+# made that module private. The build script parses the JSON schemas into the
+# exact type `typify` expects, so this pin must track typify's schemars, not
+# the latest schemars release.
 schemars = "0.8.22"
 syn = "3.0.10"
 prettyplease = "0.3.0"

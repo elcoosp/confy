@@ -357,12 +357,14 @@ fn scan_surfaces_walk_errors_as_issues() {
     fs::set_permissions(dir.path().join("locked"), fs::Permissions::from_mode(0o755)).unwrap();
 }
 
-#[cfg(unix)]
+#[cfg(all(unix, target_os = "linux"))]
 #[test]
 fn discover_descends_into_non_utf8_dir_names() {
     use std::os::unix::ffi::OsStrExt;
     let dir = tempdir().unwrap();
     let weird = dir.path().join(OsStr::from_bytes(b"we\xffird"));
+    // APFS (macOS) rejects non-UTF-8 names outright, so this can only run
+    // where the filesystem accepts them.
     fs::create_dir_all(&weird).unwrap();
     fs::write(weird.join("package.json"), PACKAGE_JSON).unwrap();
 
