@@ -14,12 +14,13 @@ categories.workspace = true
 typify = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
-schemars = { workspace = true }
+schemars = "0.8"
 syn = { workspace = true }
 prettyplease = { workspace = true }
 
 [dependencies]
 confique = { workspace = true, optional = true }
+json-serde = "1.1.1"
 serde_json = { workspace = true }
 serde = { workspace = true }
 regress = { workspace = true }
