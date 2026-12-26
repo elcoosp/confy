@@ -210,9 +210,13 @@
             ]
           },
           "rust-version": {
-            "type": [
-              "string",
-              "null"
+            "anyOf": [
+              {
+                "$ref": "#/definitions/InheritableField_for_String"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "name": {
@@ -491,7 +495,9 @@
         }
       },
       "WorkspaceValue": {
-        "type": "null"
+        "description": "A member manifest inherits the key from its workspace root by setting `{key}.workspace = true`; cargo requires the literal value `true`.",
+        "type": "boolean",
+        "enum": [true]
       },
       "InheritableField_for_Version": {
         "description": "An enum that allows for inheriting keys from a workspace in a Cargo.toml.",
@@ -808,16 +814,32 @@
         }
       },
       "TomlOptLevel": {
-        "type": "string"
+        "description": "The `opt-level` setting: an optimization level 0-3 or the size-oriented `s` / `z` levels.",
+        "oneOf": [
+          {
+            "type": "string",
+            "enum": ["s", "z"]
+          },
+          {
+            "type": "integer",
+            "enum": [0, 1, 2, 3]
+          }
+        ]
       },
       "TomlDebugInfo": {
-        "type": "string",
-        "enum": [
-          "None",
-          "LineDirectivesOnly",
-          "LineTablesOnly",
-          "Limited",
-          "Full"
+        "description": "The `debug` setting: a named debuginfo level, a boolean shorthand, or an integer 0-2.",
+        "oneOf": [
+          {
+            "type": "string",
+            "enum": ["none", "line-directives-only", "line-tables-only", "limited", "full"]
+          },
+          {
+            "type": "boolean"
+          },
+          {
+            "type": "integer",
+            "enum": [0, 1, 2]
+          }
         ]
       },
       "TomlTrimPaths": {
