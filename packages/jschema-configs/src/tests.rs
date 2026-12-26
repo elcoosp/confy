@@ -102,6 +102,96 @@ fn confique_layered_load_accepts_a_partial_config() {
     assert!(loaded.version.is_none(), "unset fields stay absent");
 }
 
+// README §Generate: "typed, feature-gated config structs generated from
+// the official JSON schemas". Real Cargo manifests inherit package fields
+// from their workspace root with `field = { workspace = true }`; the
+// generated structs must accept that language (this repository's own four
+// member manifests use it six times each).
+#[test]
+#[cfg(feature = "cargo")]
+fn cargo_typed_config_parses_workspace_inherited_fields() {
+    let manifest = "[package]\n\
+name = \"member\"\n\
+version = { workspace = true }\n\
+authors = { workspace = true }\n\
+license = { workspace = true }\n";
+    let typed: crate::cargo::ConfigRoot = toml::from_str(manifest)
+        .expect("a manifest inheriting fields from its workspace parses into the typed config");
+    let package = typed
+        .package
+        .as_ref()
+        .expect("the [package] table is present");
+    assert!(
+        matches!(
+            package.version,
+            Some(crate::cargo::TomlPackageVersion::TomlInheritedField(_))
+        ),
+        "version = {{ workspace = true }} parses as the inherited variant: {:?}",
+        package.version
+    );
+    assert!(
+        matches!(
+            package.authors,
+            Some(crate::cargo::TomlPackageAuthors::TomlInheritedField(_))
+        ),
+        "authors = {{ workspace = true }} parses as the inherited variant: {:?}",
+        package.authors
+    );
+    // The typed document round-trips: the inherited field serialises back
+    // as the workspace marker cargo wrote.
+    let rendered = serde_json::to_string(&typed).expect("the typed document serialises");
+    assert!(
+        rendered.contains(r#""workspace":true"#),
+        "the inherited field round-trips as the workspace marker: {rendered}"
+    );
+}
+
+// The `[profile]` knobs `opt-level` and `debug` accept integers and
+// booleans in real Cargo (`opt-level = 3`, `debug = 1`, `debug = true`)
+// besides the named levels; the generated structs must accept the same
+// language.
+#[test]
+#[cfg(feature = "cargo")]
+fn cargo_typed_config_parses_numeric_and_named_profile_levels() {
+    let manifest = "[package]\n\
+name = \"t\"\n\
+version = \"1.0.0\"\n\
+\n\
+[profile.release]\n\
+opt-level = 3\n\
+debug = 1\n\
+\n\
+[profile.dev]\n\
+opt-level = \"s\"\n\
+debug = true\n\
+\n\
+[profile.bench]\n\
+debug = \"full\"\n";
+    let typed: crate::cargo::ConfigRoot = toml::from_str(manifest)
+        .expect("integer, size-string and named debug levels parse into the typed config");
+    let rendered = toml::to_string(&typed).expect("the typed document round-trips as TOML");
+    assert!(
+        rendered.contains("opt-level = 3"),
+        "an integer opt-level round-trips: {rendered}"
+    );
+    assert!(
+        rendered.contains("opt-level = \"s\""),
+        "the size opt-level round-trips: {rendered}"
+    );
+    assert!(
+        rendered.contains("debug = 1"),
+        "an integer debug level round-trips: {rendered}"
+    );
+    assert!(
+        rendered.contains("debug = true"),
+        "a boolean debug level round-trips: {rendered}"
+    );
+    assert!(
+        rendered.contains("debug = \"full\""),
+        "a named lowercase debug level round-trips: {rendered}"
+    );
+}
+
 // The cargo schema's semver `pattern` must survive into the generated
 // string validation: a corrupted pattern (escaped with literal `/`
 // instead of `\`) rejects every real version string and makes any
