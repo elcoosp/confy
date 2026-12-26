@@ -334,6 +334,7 @@ name = "confy-jschema-configs"
 version = "0.2.0"
 dependencies = [
  "confique",
+ "criterion",
  "document-features",
  "json-serde",
  "prettyplease",
@@ -343,6 +344,7 @@ dependencies = [
  "serde_json",
  "syn 3.0.10",
  "tempfile",
+ "toml",
  "typify",
 ]
 
