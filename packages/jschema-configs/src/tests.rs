@@ -101,3 +101,34 @@ fn confique_layered_load_accepts_a_partial_config() {
     );
     assert!(loaded.version.is_none(), "unset fields stay absent");
 }
+
+// The cargo schema's semver `pattern` must survive into the generated
+// string validation: a corrupted pattern (escaped with literal `/`
+// instead of `\`) rejects every real version string and makes any
+// versioned Cargo.toml unparseable through the typed API.
+#[test]
+#[cfg(feature = "cargo")]
+fn cargo_typed_config_parses_a_versioned_manifest() {
+    use crate::cargo::TomlPackageVersion;
+
+    let manifest = "[package]\nname = \"typed\"\nversion = \"1.2.3\"\n";
+    let typed: crate::cargo::ConfigRoot = toml::from_str(manifest)
+        .expect("a minimal manifest with a semver version parses into the typed config");
+    let package = typed.package.expect("the [package] table is present");
+    let version = package.version.expect("the version field is present");
+    assert!(
+        matches!(version, TomlPackageVersion::String(ref version) if version.as_str() == "1.2.3"),
+        "the version parses as a plain semver string: {version:?}"
+    );
+
+    // A prerelease + build-metadata version exercises the whole pattern.
+    let manifest = "[package]\nname = \"typed\"\nversion = \"0.1.0-alpha.1+build.5\"\n";
+    let typed: crate::cargo::ConfigRoot =
+        toml::from_str(manifest).expect("a full semver version parses");
+    let package = typed.package.expect("the [package] table is present");
+    let version = package.version.expect("the version field is present");
+    assert!(
+        matches!(version, TomlPackageVersion::String(ref version) if version.as_str() == "0.1.0-alpha.1+build.5"),
+        "the full semver version parses: {version:?}"
+    );
+}
