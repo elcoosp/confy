@@ -30,15 +30,25 @@ const DENO_JSON: &str = r#"{
     "imports": { "std-path": "jsr:@std/path@^1.0.0", "react": "npm:react@^18.0.0" }
 }"#;
 
-/// A realistic `Cargo.toml` manifest: metadata plus mixed dependencies.
+/// A realistic `Cargo.toml` manifest: metadata plus mixed dependencies,
+/// profile knobs of every accepted shape and a workspace-inherited field.
 const CARGO_TOML: &str = "[package]\n\
 name = \"bench-crate\"\n\
 version = \"1.2.3\"\n\
 license = \"MIT\"\n\
+authors = { workspace = true }\n\
 \n\
 [dependencies]\n\
 serde = { version = \"1.0\", features = [\"derive\"] }\n\
-sibling = { path = \"../sibling\" }\n";
+sibling = { path = \"../sibling\" }\n\
+\n\
+[profile.release]\n\
+opt-level = 3\n\
+debug = 1\n\
+\n\
+[profile.dev]\n\
+opt-level = \"s\"\n\
+debug = \"full\"\n";
 
 /// A realistic `pyproject.toml` document: PEP 621 project table.
 const PYPROJECT_TOML: &str = "[project]\n\
