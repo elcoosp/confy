@@ -9,7 +9,7 @@
     <img src="https://img.shields.io/badge/License-MIT-blue?style=flat-square" alt="License MIT"/>
     <img src="https://img.shields.io/badge/Crates-4-6F4E37?style=flat-square" alt="Crates"/>
     <img src="https://img.shields.io/badge/Inputs-package.json%20%7C%20Cargo.toml%20%7C%20deno.json%20%7C%20pyproject.toml-CB3837?style=flat-square" alt="Config files"/>
-    <img src="https://img.shields.io/badge/CLI-detect%20%2B%20meta%20%2B%20check%20%2B%20scan%20%2B%20schema-4B32C3?style=flat-square" alt="CLI"/>
+    <img src="https://img.shields.io/badge/CLI-detect%20%2B%20meta%20%2B%20check%20%2B%20scan%20%2B%20config%20%2B%20schema-4B32C3?style=flat-square" alt="CLI"/>
     <img src="https://img.shields.io/badge/Config%20Types-Schema%20Derived-262D3A?style=flat-square" alt="Typed configs"/>
     <img src="https://img.shields.io/badge/Layered%20Config-confique%20derive-6A0DAD?style=flat-square" alt="confique"/>
     <img src="https://img.shields.io/badge/Diffing-Structured%20Fields-FF4500?style=flat-square" alt="Diffing"/>
@@ -41,7 +41,7 @@ Modern repositories often mix ecosystems — an npm package, a Rust workspace, a
 | `confy-project-meta` | [`packages/project-meta`](packages/project-meta) | Core library: `ConfigFile` detection, metadata parsing, dependency normalisation, structured diffing |
 | `confy-project-tree` | [`packages/project-tree`](packages/project-tree) | Repository-scale layer: recursive config discovery with ignore rules, per-directory grouping, whole-tree consistency checks and duplicate-name detection (benchmarked with criterion) |
 | `confy-jschema-configs` | [`packages/jschema-configs`](packages/jschema-configs) | Typed `ConfigRoot` structs code-generated from the package.json / Cargo.toml / deno.json / pyproject.toml JSON schemas |
-| `confy-cli` | [`packages/cli`](packages/cli) | The `confy` binary: `detect`, `meta`, `check`, `scan`, `schema` subcommands |
+| `confy-cli` | [`packages/cli`](packages/cli) | The `confy` binary: `detect`, `meta`, `check`, `scan`, `config`, `schema` subcommands |
 
 ## Installation
 
@@ -73,6 +73,14 @@ $ confy scan .              # recursively scan the repo tree (JSON report)
 }
 
 $ confy scan . --check      # ... and verify every directory agrees (exit 1 on mismatch)
+
+$ confy config Cargo.toml   # parse one config file through the typed, schema-generated structs
+{
+  "package": {
+    "name": "confy",
+    "version": "0.2.0"
+  }
+}
 
 $ confy schema cargo        # print an embedded ecosystem JSON schema
 ```
