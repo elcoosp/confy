@@ -322,8 +322,8 @@ pub struct ProjectMetadata {
     pub description: Option<String>,
     /// Authors as display strings, e.g. `elcoosp <elcoosp@gmail.com>`.
     ///
-    /// Structured author tables (PEP 621) are rendered with the
-    /// `Name <email>` convention.
+    /// Structured author tables (PEP 621, npm `people` objects) are
+    /// rendered with the `Name <email> (url)` convention.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub authors: Option<Vec<String>>,
     /// License identifier or license text, e.g. `MIT`.
@@ -617,28 +617,74 @@ fn opt_string_list(value: &serde_json::Value, keys: &[&str]) -> Option<Vec<Strin
     })
 }
 
-/// npm `author` (string) or `authors` (array of strings).
+/// Render one npm `people` entry (`{ name, email, url }` object) with the
+/// `Name <email> (url)` convention used across ecosystems — the same
+/// rendering the PEP 621 author tables get. Tables without a usable
+/// name/email pair yield `None` (and are dropped by the caller).
+fn render_npm_person(value: &serde_json::Value) -> Option<String> {
+    let table = value.as_object()?;
+    let name = table.get("name").and_then(serde_json::Value::as_str);
+    let email = table.get("email").and_then(serde_json::Value::as_str);
+    let url = table.get("url").and_then(serde_json::Value::as_str);
+    let mut rendered = match (name, email) {
+        (Some(name), Some(email)) => format!("{name} <{email}>"),
+        (Some(name), None) => name.to_string(),
+        (None, Some(email)) => format!("<{email}>"),
+        (None, None) => return None,
+    };
+    if let Some(url) = url {
+        rendered = format!("{rendered} ({url})");
+    }
+    Some(rendered)
+}
+
+/// npm `author` (string or `people` object) or `authors` (array of both).
 fn json_authors(json: &serde_json::Value) -> Option<Vec<String>> {
-    if let Some(author) = json.get("author").and_then(serde_json::Value::as_str) {
-        return Some(vec![author.to_string()]);
+    if let Some(author) = json.get("author")
+        && let Some(rendered) = author
+            .as_str()
+            .map(str::to_string)
+            .or_else(|| render_npm_person(author))
+    {
+        return Some(vec![rendered]);
     }
     json.get("authors")
         .and_then(serde_json::Value::as_array)
         .map(|items| {
             items
                 .iter()
-                .filter_map(serde_json::Value::as_str)
-                .map(str::to_string)
+                .filter_map(|item| {
+                    item.as_str()
+                        .map(str::to_string)
+                        .or_else(|| render_npm_person(item))
+                })
                 .collect()
         })
         .filter(|authors: &Vec<String>| !authors.is_empty())
 }
 
+/// npm git shorthands and git URLs that resolve from a git repository.
+///
+/// npm accepts `git+<protocol>` URLs, raw `git://` URLs and the
+/// `github:` / `gitlab:` / `bitbucket:` / `gist:` shortcuts; all of them
+/// resolve from a git repository.
+fn is_npm_git_spec(spec: &str) -> bool {
+    spec.starts_with("git+")
+        || spec.starts_with("git://")
+        || spec.starts_with("github:")
+        || spec.starts_with("gitlab:")
+        || spec.starts_with("bitbucket:")
+        || spec.starts_with("gist:")
+}
+
 /// Normalise one npm-style dependency value into name/spec/source.
+///
+/// Also used for PEP 508 direct references (`name @ url`): the URL
+/// specifiers of the two ecosystems share the same shape.
 fn classify_npm_spec(spec: &str) -> Dependency {
     let source = if spec.starts_with("file:") {
         DependencySource::Path
-    } else if spec.starts_with("github:") || spec.starts_with("git+") {
+    } else if is_npm_git_spec(spec) {
         DependencySource::Git
     } else if spec.starts_with("workspace:") {
         DependencySource::Workspace
@@ -838,7 +884,10 @@ fn classify_toml_dep(spec: &toml::Value) -> Dependency {
 /// Split a PEP 508 requirement into `(name, requirement)`.
 ///
 /// Extras are skipped: `stringcase[extra] ~=1.2.0` yields
-/// `("stringcase", "~=1.2.0")`.
+/// `("stringcase", "~=1.2.0")`. Direct references are classified through
+/// [`classify_npm_spec`]: `pkg @ https://…` becomes a URL dependency,
+/// `pkg @ file:///…` a path dependency and `pkg @ git+https://…` a git
+/// dependency, each with the URL as the verbatim spec.
 fn split_pep508(dep: &str) -> Option<(String, Dependency)> {
     let name: String = dep
         .chars()
@@ -854,6 +903,12 @@ fn split_pep508(dep: &str) -> Option<(String, Dependency)> {
             .map_or(rest, |end| extras[end + 1..].trim_start())
     });
     let spec = rest.trim();
+    if let Some(url) = spec.strip_prefix('@') {
+        let url = url.trim_start();
+        if !url.is_empty() {
+            return Some((name, classify_npm_spec(url)));
+        }
+    }
     Some((
         name,
         Dependency {
