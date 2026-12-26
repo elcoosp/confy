@@ -178,6 +178,67 @@ fn npm_missing_author_and_malformed_authors() {
     assert_eq!(metadata.authors, None);
 }
 
+// README §Why confy: npm authors arrive "as strings or as tables" like
+// everywhere else — the npm `people` objects must not be silently dropped.
+#[test]
+fn npm_people_object_authors_render_like_pep621() {
+    let metadata = parse_str(
+        "package.json",
+        r#"{
+            "author": { "name": "elcoosp", "email": "elcoosp@gmail.com", "url": "https://elcoosp.dev" }
+        }"#,
+    )
+    .unwrap();
+    assert_eq!(
+        metadata.authors,
+        Some(vec![
+            "elcoosp <elcoosp@gmail.com> (https://elcoosp.dev)".to_string()
+        ])
+    );
+
+    let metadata = parse_str(
+        "package.json",
+        r#"{ "authors": ["plain", { "name": "solo" }, { "email": "bare@example.com" }, 42] }"#,
+    )
+    .unwrap();
+    assert_eq!(
+        metadata.authors,
+        Some(vec![
+            "plain".to_string(),
+            "solo".to_string(),
+            "<bare@example.com>".to_string(),
+        ])
+    );
+
+    // Tables without a usable name/email pair are dropped.
+    let metadata = parse_str("package.json", r#"{ "authors": [{ "nickname": "x" }] }"#).unwrap();
+    assert_eq!(metadata.authors, None);
+}
+
+// npm accepts the gitlab/bitbucket/gist shorthands and raw git:// URLs in
+// addition to github: and git+<protocol>; they all resolve from a git
+// repository and must not be misread as registry requirements.
+#[test]
+fn npm_git_shorthand_specs_are_git() {
+    let metadata = parse_str(
+        "package.json",
+        r#"{ "dependencies": {
+            "gitlab": "gitlab:user/repo",
+            "bitbucket": "bitbucket:user/repo",
+            "gist": "gist:id",
+            "rawgit": "git://example.com/repo.git",
+            "stillregistry": "^1.0.0"
+        } }"#,
+    )
+    .unwrap();
+    let deps = metadata.dependencies.as_ref().unwrap();
+    assert_eq!(deps["gitlab"].source, DependencySource::Git);
+    assert_eq!(deps["bitbucket"].source, DependencySource::Git);
+    assert_eq!(deps["gist"].source, DependencySource::Git);
+    assert_eq!(deps["rawgit"].source, DependencySource::Git);
+    assert_eq!(deps["stillregistry"].source, DependencySource::Registry);
+}
+
 // ---------------------------------------------------------------------------
 // Parsing: deno.json
 // ---------------------------------------------------------------------------
@@ -673,6 +734,36 @@ fn pep508_edge_cases() {
     // No leading name character at all.
     assert!(split_pep508("~=1.2.0").is_none());
     assert!(split_pep508("").is_none());
+}
+
+// PEP 508 direct references (`name @ url`) carry the resolution source in
+// the URL scheme; classifying them as plain registry requirements loses
+// the path/git/url distinction the normalised model exists for.
+#[test]
+fn pep508_direct_references_classify_their_source() {
+    let metadata = parse_str(
+        "pyproject.toml",
+        r#"
+            [project]
+            name = "direct"
+            dependencies = [
+                "pkg @ https://example.com/pkg-1.0.tar.gz",
+                "localpkg @ file:///shared/localpkg",
+                "gitpkg @ git+https://github.com/user/gitpkg",
+                "plain>=1.0",
+            ]
+        "#,
+    )
+    .unwrap();
+    let deps = metadata.dependencies.as_ref().unwrap();
+    assert_eq!(deps["pkg"].source, DependencySource::Url);
+    assert_eq!(deps["pkg"].spec, "https://example.com/pkg-1.0.tar.gz");
+    assert_eq!(deps["localpkg"].source, DependencySource::Path);
+    assert_eq!(deps["localpkg"].spec, "file:///shared/localpkg");
+    assert_eq!(deps["gitpkg"].source, DependencySource::Git);
+    assert_eq!(deps["gitpkg"].spec, "git+https://github.com/user/gitpkg");
+    assert_eq!(deps["plain"].source, DependencySource::Registry);
+    assert_eq!(deps["plain"].spec, ">=1.0");
 }
 
 // ---------------------------------------------------------------------------
