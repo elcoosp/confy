@@ -84,3 +84,7 @@ empty_line_after_doc_comments = "allow"
 empty_enums = "allow"
 iter_on_single_items = "allow"
 large_enum_variant = "allow"
+# The integer-valued enum branches of the repaired `[profile]` knobs
+# (`TomlOptLevel`, `TomlDebugInfo`, ...) validate their range with
+# `if ![0, 1, 2].contains(&value)`, and typify emits that negated form.
+if_not_else = "allow"
