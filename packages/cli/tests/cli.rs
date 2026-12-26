@@ -252,6 +252,25 @@ fn binary_config_toml_format_and_errors() {
         .stderr(contains("error:"));
 }
 
+// README §CLI usage: `$ confy config Cargo.toml` — "parse one config file
+// through the typed, schema-generated structs". A real workspace-member
+// manifest inherits its package fields from the workspace root with
+// `field = { workspace = true }` — this crate's own Cargo.toml inherits
+// version/authors/license/repository/keywords/categories that way, so the
+// typed Cargo parser must accept it end to end through the binary.
+#[test]
+fn binary_config_parses_this_repos_workspace_member_manifest() {
+    let manifest = format!("{}/Cargo.toml", env!("CARGO_MANIFEST_DIR"));
+    Command::cargo_bin("confy")
+        .unwrap()
+        .arg("config")
+        .arg(&manifest)
+        .assert()
+        .success()
+        .stdout(contains("confy-cli"))
+        .stdout(contains("\"workspace\""));
+}
+
 #[test]
 fn binary_schema_prints_json() {
     Command::cargo_bin("confy")
