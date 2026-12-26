@@ -147,6 +147,112 @@ fn binary_scan_reports_nested_tree() {
 }
 
 #[test]
+fn binary_config_prints_typed_structs_for_all_kinds() {
+    let dir = tempdir().unwrap();
+    fs::write(
+        dir.path().join("package.json"),
+        r#"{ "name": "typed", "version": "1.2.3", "license": "MIT" }"#,
+    )
+    .unwrap();
+    fs::write(
+        dir.path().join("deno.json"),
+        r#"{ "tasks": { "check": "deno check" } }"#,
+    )
+    .unwrap();
+    fs::write(
+        dir.path().join("Cargo.toml"),
+        "[package]\nname = \"typed\"\nversion = \"1.2.3\"\n\n[dependencies]\nserde = { version = \"1.0\", features = [\"derive\"] }\n",
+    )
+    .unwrap();
+    fs::write(
+        dir.path().join("pyproject.toml"),
+        "[project]\nname = \"typed\"\nversion = \"1.2.3\"\ndependencies = [\"httpx>=0.27\"]\n",
+    )
+    .unwrap();
+
+    // package.json: the typed output carries the schema-typed fields.
+    Command::cargo_bin("confy")
+        .unwrap()
+        .arg("config")
+        .arg(dir.path().join("package.json"))
+        .assert()
+        .success()
+        .stdout(contains("\"name\": \"typed\""))
+        .stdout(contains("\"version\": \"1.2.3\""));
+
+    // deno.json: the tasks table round-trips through the typed struct.
+    Command::cargo_bin("confy")
+        .unwrap()
+        .arg("config")
+        .arg(dir.path().join("deno.json"))
+        .assert()
+        .success()
+        .stdout(contains("deno check"));
+
+    // Cargo.toml: a TOML document parsed through the typed serde API.
+    Command::cargo_bin("confy")
+        .unwrap()
+        .arg("config")
+        .arg(dir.path().join("Cargo.toml"))
+        .assert()
+        .success()
+        .stdout(contains("\"serde\""));
+
+    // pyproject.toml: PEP 621 tables through the typed serde API.
+    Command::cargo_bin("confy")
+        .unwrap()
+        .arg("config")
+        .arg(dir.path().join("pyproject.toml"))
+        .assert()
+        .success()
+        .stdout(contains("httpx"));
+}
+
+#[test]
+fn binary_config_toml_format_and_errors() {
+    let dir = tempdir().unwrap();
+    fs::write(dir.path().join("package.json"), r#"{ "name": "typed" }"#).unwrap();
+
+    // --format toml renders the typed document as TOML.
+    Command::cargo_bin("confy")
+        .unwrap()
+        .arg("config")
+        .arg(dir.path().join("package.json"))
+        .arg("--format")
+        .arg("toml")
+        .assert()
+        .success()
+        .stdout(contains("name = \"typed\""));
+
+    // An unknown config file kind is an error (exit 2).
+    fs::write(dir.path().join("README.md"), "nope").unwrap();
+    Command::cargo_bin("confy")
+        .unwrap()
+        .arg("config")
+        .arg(dir.path().join("README.md"))
+        .assert()
+        .failure();
+
+    // A missing file is an error (exit 2).
+    Command::cargo_bin("confy")
+        .unwrap()
+        .arg("config")
+        .arg(dir.path().join("missing.json"))
+        .assert()
+        .failure();
+
+    // A parse failure is reported with exit code 2.
+    fs::write(dir.path().join("package.json"), "{ nope").unwrap();
+    Command::cargo_bin("confy")
+        .unwrap()
+        .arg("config")
+        .arg(dir.path().join("package.json"))
+        .assert()
+        .failure()
+        .stderr(contains("error:"));
+}
+
+#[test]
 fn binary_schema_prints_json() {
     Command::cargo_bin("confy")
         .unwrap()
