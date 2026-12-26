@@ -183,11 +183,23 @@ impl VisitMut for WrapNonOptionFieldsInOption {
 ///   struct with `#[serde(flatten)]` on a `String`, which typespace rejects
 ///   as `InvalidFlatten` and which never round-tripped under typify 0.8
 ///   either. A plain string accepts the same language.
+/// * `"default": null` on a nullable property (cargo's `[profile]` knobs):
+///   the explicit default keeps typify from folding the `[X, null]` union
+///   into `Option<X>`, so the field is emitted without `Option`, its
+///   deserializer fills the enum's `Null` unit variant for missing keys and
+///   the `Null` value then serialises as the unit type, which TOML rejects
+///   outright. For a property whose type admits `null` the explicit default
+///   is redundant — a missing key and an explicit `null` are the same
+///   language — so the entry is dropped and the field becomes a plain,
+///   skipped-when-absent `Option`.
 fn normalize_schema(value: &mut Value) {
     match value {
         Value::Object(map) => {
             for child in map.values_mut() {
                 normalize_schema(child);
+            }
+            if map.get("default").is_some_and(Value::is_null) {
+                map.remove("default");
             }
             for key in ["anyOf", "oneOf"] {
                 let Some(subs) = map.get_mut(key).and_then(Value::as_array_mut) else {
