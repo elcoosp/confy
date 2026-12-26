@@ -1,6 +1,7 @@
 //! `confy` command line interface: detect project config files, extract and
-//! compare their metadata, scan whole repository trees recursively, and print
-//! the embedded ecosystem JSON schemas.
+//! compare their metadata, scan whole repository trees recursively, parse
+//! single files through the typed schema-generated config structs, and
+//! print the embedded ecosystem JSON schemas.
 //!
 //! All logic lives in the library target so it is unit-testable; `main.rs`
 //! is a thin wrapper around [`run`].
@@ -13,6 +14,8 @@ use anyhow::{Context, anyhow};
 use clap::{Parser, Subcommand, ValueEnum};
 use confy_jschema_configs::{
     CARGO_TOML_SCHEMA, DENO_JSON_SCHEMA, PACKAGE_JSON_SCHEMA, PYPROJECT_TOML_SCHEMA,
+    cargo::ConfigRoot as CargoConfigRoot, deno::ConfigRoot as DenoConfigRoot,
+    package::ConfigRoot as PackageConfigRoot, pyproject::ConfigRoot as PyprojectConfigRoot,
 };
 use confy_project_meta::{ConfigFile, MetadataError, ProjectMetadata};
 use confy_project_tree::{ProjectTree, ScanOptions};
@@ -129,6 +132,16 @@ pub enum Command {
         /// Ecosystem schema to print.
         kind: SchemaKind,
     },
+    /// Parse one config file into the typed, schema-generated `ConfigRoot`
+    /// of its ecosystem and print the typed document.
+    Config {
+        /// Config file to parse (`package.json`, `Cargo.toml`, `deno.json`
+        /// or `pyproject.toml`; the kind is inferred from the file name).
+        path: PathBuf,
+        /// Output format.
+        #[arg(short, long, value_enum, default_value = "json")]
+        format: Format,
+    },
 }
 
 /// Execute a parsed [`Cli`], returning the process exit code.
@@ -147,6 +160,7 @@ pub fn run(cli: Cli) -> anyhow::Result<ExitCode> {
             println!("{}", kind.schema());
             Ok(ExitCode::SUCCESS)
         }
+        Command::Config { path, format } => config(&path, format),
     }
 }
 
@@ -235,6 +249,74 @@ fn scan(dir: &Path, format: Format, check: bool) -> anyhow::Result<ExitCode> {
         println!("all {} project groups agree", tree.groups.len());
     }
     Ok(ExitCode::SUCCESS)
+}
+
+/// Parse one config file into the typify-generated typed `ConfigRoot`
+/// structs of `confy-jschema-configs` and print the typed document.
+///
+/// The kind is inferred from the final path component, mirroring
+/// [`ConfigFile::from_path`]; JSON documents (`package.json`, `deno.json`)
+/// go through `serde_json`, TOML documents (`Cargo.toml`,
+/// `pyproject.toml`) through `toml`.
+fn config(path: &Path, format: Format) -> anyhow::Result<ExitCode> {
+    let contents = std::fs::read_to_string(path)
+        .with_context(|| format!("failed to read {}", path.display()))?;
+    let file_name = path.file_name().unwrap_or_default().to_string_lossy();
+    match file_name.as_ref() {
+        "package.json" => print_typed(
+            &serde_json::from_str::<PackageConfigRoot>(&contents).with_context(|| {
+                format!(
+                    "failed to parse {} as the typed package.json config",
+                    path.display()
+                )
+            })?,
+            format,
+        )?,
+        "deno.json" => print_typed(
+            &serde_json::from_str::<DenoConfigRoot>(&contents).with_context(|| {
+                format!(
+                    "failed to parse {} as the typed deno.json config",
+                    path.display()
+                )
+            })?,
+            format,
+        )?,
+        "Cargo.toml" => print_typed(
+            &toml::from_str::<CargoConfigRoot>(&contents).with_context(|| {
+                format!(
+                    "failed to parse {} as the typed Cargo.toml config",
+                    path.display()
+                )
+            })?,
+            format,
+        )?,
+        "pyproject.toml" => print_typed(
+            &toml::from_str::<PyprojectConfigRoot>(&contents).with_context(|| {
+                format!(
+                    "failed to parse {} as the typed pyproject.toml config",
+                    path.display()
+                )
+            })?,
+            format,
+        )?,
+        other => {
+            return Err(anyhow!(
+                "unknown config file kind: {} (expected package.json, \
+                 Cargo.toml, deno.json or pyproject.toml, got {other:?})",
+                path.display()
+            ));
+        }
+    }
+    Ok(ExitCode::SUCCESS)
+}
+
+/// Render one typed config document in the selected output format.
+fn print_typed<T: serde::Serialize>(typed: &T, format: Format) -> anyhow::Result<()> {
+    match format {
+        Format::Json => println!("{}", serde_json::to_string_pretty(typed)?),
+        Format::Toml => println!("{}", toml::to_string_pretty(typed)?),
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -407,5 +489,99 @@ mod tests {
         let cli = Cli::try_parse_from(["confy", "scan", "--check", dir.path().to_str().unwrap()])
             .unwrap();
         assert_eq!(run(cli).unwrap(), ExitCode::from(1));
+    }
+
+    // README §Why confy: "Ship a single static CLI that bundles all of the
+    // above" — the typed, schema-generated `ConfigRoot` structs of every
+    // ecosystem are reachable through the `config` subcommand, for both the
+    // JSON (package.json / deno.json) and TOML (Cargo.toml /
+    // pyproject.toml) document families.
+    #[test]
+    fn config_prints_typed_documents_of_all_kinds() {
+        let dir = tempdir().unwrap();
+        fs::write(
+            dir.path().join("package.json"),
+            r#"{ "name": "typed", "version": "1.2.3" }"#,
+        )
+        .unwrap();
+        fs::write(
+            dir.path().join("deno.json"),
+            r#"{ "tasks": { "check": "deno check" } }"#,
+        )
+        .unwrap();
+        fs::write(
+            dir.path().join("Cargo.toml"),
+            "[package]\nname = \"typed\"\nversion = \"1.2.3\"\n",
+        )
+        .unwrap();
+        fs::write(
+            dir.path().join("pyproject.toml"),
+            "[project]\nname = \"typed\"\nversion = \"1.2.3\"\n",
+        )
+        .unwrap();
+
+        for file_name in ["package.json", "deno.json", "Cargo.toml", "pyproject.toml"] {
+            let cli = Cli::try_parse_from([
+                "confy",
+                "config",
+                dir.path().join(file_name).to_str().unwrap(),
+            ])
+            .unwrap();
+            assert_eq!(run(cli).unwrap(), ExitCode::SUCCESS, "json of {file_name}");
+
+            let cli = Cli::try_parse_from([
+                "confy",
+                "config",
+                dir.path().join(file_name).to_str().unwrap(),
+                "--format",
+                "toml",
+            ])
+            .unwrap();
+            assert_eq!(run(cli).unwrap(), ExitCode::SUCCESS, "toml of {file_name}");
+        }
+    }
+
+    #[test]
+    fn config_reports_read_parse_and_kind_errors() {
+        let dir = tempdir().unwrap();
+
+        // Missing file.
+        let cli = Cli::try_parse_from([
+            "confy",
+            "config",
+            dir.path().join("missing.json").to_str().unwrap(),
+        ])
+        .unwrap();
+        assert!(run(cli).is_err());
+
+        // Invalid JSON content for a JSON kind.
+        fs::write(dir.path().join("package.json"), "{ nope").unwrap();
+        let cli = Cli::try_parse_from([
+            "confy",
+            "config",
+            dir.path().join("package.json").to_str().unwrap(),
+        ])
+        .unwrap();
+        assert!(run(cli).is_err());
+
+        // Invalid TOML content for a TOML kind.
+        fs::write(dir.path().join("Cargo.toml"), "[[[ nope").unwrap();
+        let cli = Cli::try_parse_from([
+            "confy",
+            "config",
+            dir.path().join("Cargo.toml").to_str().unwrap(),
+        ])
+        .unwrap();
+        assert!(run(cli).is_err());
+
+        // Unknown config file kind.
+        fs::write(dir.path().join("README.md"), "nope").unwrap();
+        let cli = Cli::try_parse_from([
+            "confy",
+            "config",
+            dir.path().join("README.md").to_str().unwrap(),
+        ])
+        .unwrap();
+        assert!(run(cli).is_err());
     }
 }
