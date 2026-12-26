@@ -60,6 +60,8 @@ packages/../package.json    # → prints each found path
 
 $ confy check .             # verify all config files agree (exit 1 on mismatch)
 
+$ confy meta .              # print the normalised metadata of every detected config file
+
 $ confy scan .              # recursively scan the repo tree (JSON report)
 {
   "root": ".",
