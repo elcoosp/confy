@@ -5,7 +5,7 @@
 
 allow-branch = ["main"]
 sign-tag = false
-shared-version = true           # keep all three crates on the same version
+shared-version = true           # keep all four crates on the same version
 consolidate-commits = true      # one chore(release) commit for the workspace
 pre-release-commit-message = "chore(release): {{version}}"
 tag-message = "{{version}}"

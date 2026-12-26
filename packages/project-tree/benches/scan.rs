@@ -5,18 +5,12 @@
 //! carrying one config file, and `node_modules` / `target` folders full
 //! of distractor files that the scanner must prune.
 
-// The `criterion_group!` macro generates a `pub fn benches` that cannot be
-// annotated with docs; the workspace `missing_docs` lint is waived for this
-// one generated item, mirroring the explicit waiver pattern used by
-// `confy-jschema-configs` for its typify-generated code.
-#![allow(missing_docs)]
-
 use std::fs;
 use std::hint::black_box;
 use std::path::Path;
 
 use confy_project_tree::{ProjectTree, ScanOptions};
-use criterion::{Criterion, criterion_group, criterion_main};
+use criterion::Criterion;
 use tempfile::TempDir;
 
 /// Write one config file of each ecosystem into `dir`.
@@ -137,11 +131,14 @@ fn bench_duplicate_names(c: &mut Criterion) {
     });
 }
 
-criterion_group!(
-    benches,
-    bench_discover_tree,
-    bench_scan_tree,
-    bench_check_group_consistency,
-    bench_duplicate_names,
-);
-criterion_main!(benches);
+fn main() {
+    // Hand-rolled equivalent of `criterion_group!` + `criterion_main!`: the
+    // macro generates an undocumented `pub fn benches` that the workspace
+    // `missing_docs` lint would flag, so the bench functions are invoked
+    // directly instead.
+    let mut criterion = Criterion::default().configure_from_args();
+    bench_discover_tree(&mut criterion);
+    bench_scan_tree(&mut criterion);
+    bench_check_group_consistency(&mut criterion);
+    bench_duplicate_names(&mut criterion);
+}

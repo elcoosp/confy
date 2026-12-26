@@ -74,10 +74,12 @@ jobs:
           path: lcov.info
 
   msrv:
-    name: MSRV (1.88)
+    name: MSRV (1.89)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@1.88.0
+      # The manifest pins rust-version = 1.89; a lower toolchain makes
+      # cargo refuse the workspace outright, so this job must match it.
+      - uses: dtolnay/rust-toolchain@1.89.0
       - uses: Swatinem/rust-cache@v2
       - run: cargo check --workspace --all-targets --all-features

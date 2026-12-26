@@ -46,7 +46,7 @@ Modern repositories often mix ecosystems — an npm package, a Rust workspace, a
 ## Installation
 
 ```bash
-# From source (Rust 1.88+)
+# From source (Rust 1.89+)
 git clone https://github.com/elcoosp/confy
 cd confy
 cargo install --path packages/cli
@@ -136,7 +136,7 @@ Dependency values keep a normalised `spec` plus a [`DependencySource`] (`registr
 ## CI/CD
 
 - **`ci.yml`** — rustfmt, clippy (`pedantic` + `nursery`, `-D warnings`), tests on Linux/macOS/Windows, docs, MSRV check, and a coverage gate that fails below 100% line/function coverage.
-- **`release.yml`** — triggered by `v*` tags: [git-cliff] generates release notes from Conventional Commits, release binaries are built for Linux (gnu/musl), macOS (x64/ARM) and Windows, a GitHub release is published with artifacts and changelog, and the three crates are published to crates.io.
+- **`release.yml`** — triggered by `v*` tags: [git-cliff] generates release notes from Conventional Commits, release binaries are built for Linux (gnu/musl), macOS (x64/ARM) and Windows, a GitHub release is published with artifacts and changelog, and the four workspace crates are published to crates.io in dependency order.
 - **`cliff.toml`** — git-cliff configuration; **`release.toml`** — [cargo-release] settings (`cargo release minor` bumps, tags and pushes in one command).
 
 ### Development

@@ -137,6 +137,13 @@ jobs:
         run: cargo publish -p confy-project-meta
         env:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+      # confy-project-tree is a path+version dependency of confy-cli; cargo
+      # refuses `cargo publish` for a crate whose path dependencies are not
+      # present in the registry, so it must be published before confy-cli.
+      - name: Publish confy-project-tree
+        run: cargo publish -p confy-project-tree
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
       - name: Publish confy-cli
         run: cargo publish -p confy-cli
         env:

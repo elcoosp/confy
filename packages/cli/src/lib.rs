@@ -11,14 +11,19 @@ use std::process::ExitCode;
 
 use anyhow::{Context, anyhow};
 use clap::{Parser, Subcommand, ValueEnum};
+use confy_jschema_configs::{
+    CARGO_TOML_SCHEMA, DENO_JSON_SCHEMA, PACKAGE_JSON_SCHEMA, PYPROJECT_TOML_SCHEMA,
+};
 use confy_project_meta::{ConfigFile, MetadataError, ProjectMetadata};
 use confy_project_tree::{ProjectTree, ScanOptions};
 
-/// Embedded JSON schemas shipped with `confy-jschema-configs`.
-const SCHEMA_PACKAGE: &str = include_str!("../../jschema-configs/schemas/package.json");
-const SCHEMA_CARGO: &str = include_str!("../../jschema-configs/schemas/cargo.json");
-const SCHEMA_DENO: &str = include_str!("../../jschema-configs/schemas/deno.json");
-const SCHEMA_PYPROJECT: &str = include_str!("../../jschema-configs/schemas/pyproject.json");
+/// Embedded JSON schemas of the four ecosystems, served verbatim from the
+/// `confy-jschema-configs` crate — the same payloads its typify codegen
+/// consumes at build time.
+const SCHEMA_PACKAGE: &str = PACKAGE_JSON_SCHEMA;
+const SCHEMA_CARGO: &str = CARGO_TOML_SCHEMA;
+const SCHEMA_DENO: &str = DENO_JSON_SCHEMA;
+const SCHEMA_PYPROJECT: &str = PYPROJECT_TOML_SCHEMA;
 
 /// Output format for the `meta` subcommand.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
@@ -322,6 +327,17 @@ mod tests {
             assert_eq!(run(cli).unwrap(), ExitCode::SUCCESS);
         }
         assert!(Cli::try_parse_from(["confy", "schema", "nope"]).is_err());
+    }
+
+    // README §Why confy: "Ship a single static CLI that bundles all of the
+    // above." The `schema` payloads must therefore be the public constants
+    // of `confy-jschema-configs`, not a private copy of the schema files.
+    #[test]
+    fn schema_payloads_are_the_jschema_configs_public_consts() {
+        assert_eq!(SchemaKind::Package.schema(), PACKAGE_JSON_SCHEMA);
+        assert_eq!(SchemaKind::Cargo.schema(), CARGO_TOML_SCHEMA);
+        assert_eq!(SchemaKind::Deno.schema(), DENO_JSON_SCHEMA);
+        assert_eq!(SchemaKind::Pyproject.schema(), PYPROJECT_TOML_SCHEMA);
     }
 
     #[test]

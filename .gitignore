@@ -4,3 +4,7 @@
 # Local helper script (never commit it): stages and commits the pending
 # changes as one conventional commit per file.
 commit.sh
+
+# ship delivery metadata (never commit)
+ship.toml
+.github/pr-body.md

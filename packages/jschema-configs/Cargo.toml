@@ -15,7 +15,7 @@ typify = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 schemars = "0.8"
-syn = { workspace = true }
+syn = { workspace = true, features = ["visit-mut"] }
 prettyplease = { workspace = true }
 
 [dependencies]
@@ -25,6 +25,9 @@ serde_json = { workspace = true }
 serde = { workspace = true }
 regress = { workspace = true }
 document-features = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }
 
 [features]
 default = ["confique", "modules"]
