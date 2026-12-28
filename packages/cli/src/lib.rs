@@ -263,42 +263,43 @@ fn config(path: &Path, format: Format) -> anyhow::Result<ExitCode> {
         .with_context(|| format!("failed to read {}", path.display()))?;
     let file_name = path.file_name().unwrap_or_default().to_string_lossy();
     match file_name.as_ref() {
-        "package.json" => print_typed(
-            &serde_json::from_str::<PackageConfigRoot>(&contents).with_context(|| {
-                format!(
-                    "failed to parse {} as the typed package.json config",
-                    path.display()
-                )
-            })?,
-            format,
-        )?,
-        "deno.json" => print_typed(
-            &serde_json::from_str::<DenoConfigRoot>(&contents).with_context(|| {
+        "package.json" => {
+            let typed =
+                serde_json::from_str::<PackageConfigRoot>(&contents).with_context(|| {
+                    format!(
+                        "failed to parse {} as the typed package.json config",
+                        path.display()
+                    )
+                })?;
+            print_typed(&typed, format)?;
+        }
+        "deno.json" => {
+            let typed = serde_json::from_str::<DenoConfigRoot>(&contents).with_context(|| {
                 format!(
                     "failed to parse {} as the typed deno.json config",
                     path.display()
                 )
-            })?,
-            format,
-        )?,
-        "Cargo.toml" => print_typed(
-            &toml::from_str::<CargoConfigRoot>(&contents).with_context(|| {
+            })?;
+            print_typed(&typed, format)?;
+        }
+        "Cargo.toml" => {
+            let typed = toml::from_str::<CargoConfigRoot>(&contents).with_context(|| {
                 format!(
                     "failed to parse {} as the typed Cargo.toml config",
                     path.display()
                 )
-            })?,
-            format,
-        )?,
-        "pyproject.toml" => print_typed(
-            &toml::from_str::<PyprojectConfigRoot>(&contents).with_context(|| {
+            })?;
+            print_typed(&typed, format)?;
+        }
+        "pyproject.toml" => {
+            let typed = toml::from_str::<PyprojectConfigRoot>(&contents).with_context(|| {
                 format!(
                     "failed to parse {} as the typed pyproject.toml config",
                     path.display()
                 )
-            })?,
-            format,
-        )?,
+            })?;
+            print_typed(&typed, format)?;
+        }
         other => {
             return Err(anyhow!(
                 "unknown config file kind: {} (expected package.json, \
@@ -564,12 +565,32 @@ mod tests {
         .unwrap();
         assert!(run(cli).is_err());
 
+        // Invalid JSON content for the second JSON kind.
+        fs::write(dir.path().join("deno.json"), "{ nope").unwrap();
+        let cli = Cli::try_parse_from([
+            "confy",
+            "config",
+            dir.path().join("deno.json").to_str().unwrap(),
+        ])
+        .unwrap();
+        assert!(run(cli).is_err());
+
         // Invalid TOML content for a TOML kind.
         fs::write(dir.path().join("Cargo.toml"), "[[[ nope").unwrap();
         let cli = Cli::try_parse_from([
             "confy",
             "config",
             dir.path().join("Cargo.toml").to_str().unwrap(),
+        ])
+        .unwrap();
+        assert!(run(cli).is_err());
+
+        // Invalid TOML content for the second TOML kind.
+        fs::write(dir.path().join("pyproject.toml"), "[[[ nope").unwrap();
+        let cli = Cli::try_parse_from([
+            "confy",
+            "config",
+            dir.path().join("pyproject.toml").to_str().unwrap(),
         ])
         .unwrap();
         assert!(run(cli).is_err());

@@ -801,3 +801,15 @@ fn snapshot_missing_file() {
     )]);
     assert_yaml_snapshot!(result);
 }
+
+#[test]
+fn pep508_empty_direct_reference_stays_registry() {
+    let metadata = parse_str(
+        "pyproject.toml",
+        "[project]\nname = \"empty-direct\"\ndependencies = [\"pkg @ \"]\n",
+    )
+    .unwrap();
+    let deps = metadata.dependencies.as_ref().unwrap();
+    assert_eq!(deps["pkg"].spec, "@");
+    assert_eq!(deps["pkg"].source, DependencySource::Registry);
+}

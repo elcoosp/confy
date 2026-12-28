@@ -549,3 +549,13 @@ fn duplicate_names_collapses_three_occurrences() {
     assert_eq!(duplicates.len(), 1);
     assert_eq!(duplicates[0].paths.len(), 3);
 }
+
+#[cfg(unix)]
+#[test]
+fn ignored_dir_check_accepts_non_utf8_names() {
+    use std::ffi::OsStr;
+    use std::os::unix::ffi::OsStrExt;
+
+    let options = ScanOptions::default();
+    assert!(!options.is_ignored_dir(OsStr::from_bytes(b"\xff\xfe")));
+}

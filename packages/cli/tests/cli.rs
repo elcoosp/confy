@@ -102,14 +102,19 @@ fn binary_scan_reports_nested_tree() {
     )
     .unwrap();
 
-    // Scan lists both groups in the JSON report.
+    // Scan lists both groups in the JSON report. The path fragment is
+    // serialised through JSON so Windows backslashes are escaped the same
+    // way the CLI escapes them.
+    let nested_config = nested.join("Cargo.toml").to_string_lossy().into_owned();
+    let quoted = serde_json::to_string(&nested_config).unwrap();
+    let expected_path = quoted.trim_matches('"').to_string();
     Command::cargo_bin("confy")
         .unwrap()
         .arg("scan")
         .arg(dir.path())
         .assert()
         .success()
-        .stdout(contains("packages/lib/Cargo.toml"))
+        .stdout(contains(expected_path))
         .stdout(contains("\"root\""));
 
     // A clean tree passes `scan --check`.
