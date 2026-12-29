@@ -76,6 +76,9 @@ $ confy scan .              # recursively scan the repo tree (JSON report)
 
 $ confy scan . --check      # ... and verify every directory agrees (exit 1 on mismatch)
 
+$ confy scan . --ignore vendor --include-hidden --max-depth 4
+                            # customise the walk: prune extra dirs, descend hidden dirs, cap depth
+
 $ confy config Cargo.toml   # parse one config file through the typed, schema-generated structs
 {
   "package": {

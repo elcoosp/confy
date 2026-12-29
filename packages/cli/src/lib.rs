@@ -126,6 +126,15 @@ pub enum Command {
         /// (exit 1 on any mismatch).
         #[arg(long)]
         check: bool,
+        /// Also descend into hidden directories.
+        #[arg(long)]
+        include_hidden: bool,
+        /// Maximum directory depth relative to the root.
+        #[arg(long, default_value_t = 64)]
+        max_depth: usize,
+        /// Additional directory names to prune (repeatable).
+        #[arg(long = "ignore", value_name = "NAME")]
+        ignore: Vec<String>,
     },
     /// Print one of the embedded ecosystem JSON schemas.
     Schema {
@@ -155,7 +164,22 @@ pub fn run(cli: Cli) -> anyhow::Result<ExitCode> {
         Command::Detect { dir } => detect(&dir),
         Command::Meta { dir, format } => meta(&dir, format),
         Command::Check { dir } => check(&dir),
-        Command::Scan { dir, format, check } => scan(&dir, format, check),
+        Command::Scan {
+            dir,
+            format,
+            check,
+            include_hidden,
+            max_depth,
+            ignore,
+        } => scan(
+            &dir,
+            format,
+            check,
+            &ScanOptions::default()
+                .with_max_depth(max_depth)
+                .with_include_hidden(include_hidden)
+                .with_extra_ignored_dirs(ignore),
+        ),
         Command::Schema { kind } => {
             println!("{}", kind.schema());
             Ok(ExitCode::SUCCESS)
@@ -224,8 +248,13 @@ fn check(dir: &Path) -> anyhow::Result<ExitCode> {
     }
 }
 
-fn scan(dir: &Path, format: Format, check: bool) -> anyhow::Result<ExitCode> {
-    let tree = ProjectTree::scan(dir, &ScanOptions::default())?;
+fn scan(
+    dir: &Path,
+    format: Format,
+    check: bool,
+    options: &ScanOptions,
+) -> anyhow::Result<ExitCode> {
+    let tree = ProjectTree::scan(dir, options)?;
     if tree.groups.is_empty() && tree.issues.is_empty() {
         return Err(anyhow!("no config files found in {}", dir.display()));
     }
@@ -489,6 +518,100 @@ mod tests {
         .unwrap();
         let cli = Cli::try_parse_from(["confy", "scan", "--check", dir.path().to_str().unwrap()])
             .unwrap();
+        assert_eq!(run(cli).unwrap(), ExitCode::from(1));
+    }
+
+    #[test]
+    fn scan_options_flags_prune_and_include_dirs() {
+        let dir = tempdir().unwrap();
+        write_pkg(dir.path(), "root", "1.0");
+
+        // An extra ignored directory hides its own disagreeing configs.
+        let vendor = dir.path().join("vendor");
+        fs::create_dir_all(&vendor).unwrap();
+        write_pkg(&vendor, "vendor", "1.0");
+        fs::write(
+            vendor.join("deno.json"),
+            r#"{ "name": "vendor", "version": "2.0" }"#,
+        )
+        .unwrap();
+        let cli = Cli::try_parse_from(["confy", "scan", "--check", dir.path().to_str().unwrap()])
+            .unwrap();
+        assert_eq!(run(cli).unwrap(), ExitCode::from(1));
+        let cli = Cli::try_parse_from([
+            "confy",
+            "scan",
+            "--check",
+            "--ignore",
+            "vendor",
+            dir.path().to_str().unwrap(),
+        ])
+        .unwrap();
+        assert_eq!(run(cli).unwrap(), ExitCode::SUCCESS);
+
+        // Hidden directories are skipped by default and included on request.
+        let hidden = dir.path().join(".hidden");
+        fs::create_dir_all(&hidden).unwrap();
+        write_pkg(&hidden, "hidden", "1.0");
+        fs::write(
+            hidden.join("deno.json"),
+            r#"{ "name": "hidden", "version": "2.0" }"#,
+        )
+        .unwrap();
+        let cli = Cli::try_parse_from([
+            "confy",
+            "scan",
+            "--check",
+            "--ignore",
+            "vendor",
+            dir.path().to_str().unwrap(),
+        ])
+        .unwrap();
+        assert_eq!(run(cli).unwrap(), ExitCode::SUCCESS);
+        let cli = Cli::try_parse_from([
+            "confy",
+            "scan",
+            "--check",
+            "--ignore",
+            "vendor",
+            "--include-hidden",
+            dir.path().to_str().unwrap(),
+        ])
+        .unwrap();
+        assert_eq!(run(cli).unwrap(), ExitCode::from(1));
+
+        // Depth limiting prunes nested groups.
+        let deep = dir.path().join("a").join("b");
+        fs::create_dir_all(&deep).unwrap();
+        write_pkg(&deep, "deep", "1.0");
+        fs::write(
+            deep.join("deno.json"),
+            r#"{ "name": "deep", "version": "2.0" }"#,
+        )
+        .unwrap();
+        let cli = Cli::try_parse_from([
+            "confy",
+            "scan",
+            "--check",
+            "--ignore",
+            "vendor",
+            "--max-depth",
+            "1",
+            dir.path().to_str().unwrap(),
+        ])
+        .unwrap();
+        assert_eq!(run(cli).unwrap(), ExitCode::SUCCESS);
+        let cli = Cli::try_parse_from([
+            "confy",
+            "scan",
+            "--check",
+            "--ignore",
+            "vendor",
+            "--max-depth",
+            "2",
+            dir.path().to_str().unwrap(),
+        ])
+        .unwrap();
         assert_eq!(run(cli).unwrap(), ExitCode::from(1));
     }
 
