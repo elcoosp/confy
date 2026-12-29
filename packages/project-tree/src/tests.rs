@@ -42,6 +42,7 @@ fn relative(configs: &[ConfigFile], root: &Path) -> Vec<String> {
                 .unwrap()
                 .display()
                 .to_string()
+                .replace(std::path::MAIN_SEPARATOR, "/")
         })
         .collect()
 }
@@ -184,7 +185,11 @@ fn discover_skips_hidden_dirs_unless_included() {
     let options = ScanOptions::default().with_include_hidden(true);
     let discovered = ProjectTree::discover(dir.path(), &options).unwrap();
     assert_eq!(discovered.len(), 1);
-    assert!(discovered[0].to_string().ends_with(".hidden/package.json"));
+    assert!(
+        discovered[0]
+            .path()
+            .ends_with(Path::new(".hidden").join("package.json"))
+    );
 }
 
 #[test]
@@ -311,7 +316,12 @@ fn scan_records_parse_issues_and_keeps_going() {
 
     assert_eq!(tree.issues.len(), 1);
     assert_eq!(tree.issues[0].kind, IssueKind::Parse);
-    assert!(tree.issues[0].path.ends_with("broken/package.json"));
+    assert!(
+        tree.issues[0]
+            .path
+            .replace(std::path::MAIN_SEPARATOR, "/")
+            .ends_with("broken/package.json")
+    );
     assert!(tree.issues[0].message.contains("as JSON"));
 }
 
