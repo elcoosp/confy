@@ -94,7 +94,7 @@ fn binary_scan_reports_nested_tree() {
         r#"{ "name": "root", "version": "1.0" }"#,
     )
     .unwrap();
-    let nested = dir.path().join("packages/lib");
+    let nested = dir.path().join("packages").join("lib");
     fs::create_dir_all(&nested).unwrap();
     fs::write(
         nested.join("Cargo.toml"),
