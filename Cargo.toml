@@ -23,7 +23,7 @@ insta = { version = "1.49.0", features = ["yaml", "redactions"] }
 typify = "0.11.0"
 syn = "3.0.15"
 prettyplease = "0.3.2"
-regress = "0.12.0"
+regress = "0.13.0"
 document-features = "0.2.12"
 clap = { version = "4.6.10", features = ["derive"] }
 tempfile = "3.27.0"

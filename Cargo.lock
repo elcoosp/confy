@@ -338,7 +338,7 @@ dependencies = [
  "document-features",
  "json-serde",
  "prettyplease",
- "regress",
+ "regress 0.13.0",
  "schemars",
  "serde",
  "serde_json",
@@ -1230,6 +1230,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "regress"
+version = "0.13.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "22c81cdc0d36a1f2a48ab46e18594a3ec147997c31f385de11cbc0faf83a9cf1"
+dependencies = [
+ "memchr",
+]
+
+[[package]]
 name = "rustix"
 version = "1.1.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1576,7 +1585,7 @@ dependencies = [
  "log",
  "proc-macro2",
  "quote",
- "regress",
+ "regress 0.12.0",
  "schemars",
  "serde_json",
  "strum",
@@ -1604,7 +1613,7 @@ dependencies = [
  "log",
  "proc-macro2",
  "quote",
- "regress",
+ "regress 0.12.0",
  "schemars",
  "semver",
  "serde",
